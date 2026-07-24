@@ -157,8 +157,12 @@ class PipelinesHandler(StateHandlerBase):
             gemma_root,
             upsampler_path,
             self.config.device,
-            streaming_prefetch_count_for_mode(self.config.local_generations_mode),
+            streaming_prefetch_count_for_mode(
+                self.config.local_generations_mode,
+                low_memory=self.config.low_memory_local_mode,
+            ),
             loras=loras or [],
+            low_memory_single_stage=self.config.low_memory_local_mode,
         )
 
         state = VideoPipelineState(
@@ -336,7 +340,10 @@ class PipelinesHandler(StateHandlerBase):
             str(get_existing_cp_path(self.models_dir, model_spec.upscale_cp)),
             lora_path,
             self.config.device,
-            streaming_prefetch_count_for_mode(self.config.local_generations_mode),
+            streaming_prefetch_count_for_mode(
+                self.config.local_generations_mode,
+                low_memory=self.config.low_memory_local_mode,
+            ),
             lora_strength,
         )
         depth_pipeline = (
@@ -381,8 +388,12 @@ class PipelinesHandler(StateHandlerBase):
             gemma_root,
             str(get_existing_cp_path(self.models_dir, model_spec.upscale_cp)),
             self.config.device,
-            streaming_prefetch_count_for_mode(self.config.local_generations_mode),
+            streaming_prefetch_count_for_mode(
+                self.config.local_generations_mode,
+                low_memory=self.config.low_memory_local_mode,
+            ),
             loras=loras or [],
+            low_memory_single_stage=self.config.low_memory_local_mode,
         )
         state = A2VPipelineState(pipeline=pipeline, loras=requested_loras, gemma_root=gemma_root)
 
@@ -424,7 +435,10 @@ class PipelinesHandler(StateHandlerBase):
             checkpoint_path=checkpoint_path,
             gemma_root=gemma_root,
             device=self.config.device,
-            streaming_prefetch_count=streaming_prefetch_count_for_mode(self.config.local_generations_mode),
+            streaming_prefetch_count=streaming_prefetch_count_for_mode(
+                self.config.local_generations_mode,
+                low_memory=self.config.low_memory_local_mode,
+            ),
             loras=[],
             quantization=quantization,
         )

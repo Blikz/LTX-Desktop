@@ -219,6 +219,8 @@ def _resolve_local_generations_mode() -> LocalGenerationMode:
     # not total — total overstates real headroom once the OS/Electron/app are running.
     # See GpuInfoImpl.get_available_ram_gb.
     available_ram_gb = gpu_info.get_available_ram_gb() if system == "Darwin" else None
+    low_memory_local_mode = os.environ.get("LTX_MACOS_LOW_MEMORY_LOCAL") == "1"
+    force_local_generation = os.environ.get("LTX_FORCE_LOCAL_GENERATION") == "1" or low_memory_local_mode
 
     # Server-owned source of truth for mode selection.
     mode = decide_local_generation_mode(
@@ -227,16 +229,19 @@ def _resolve_local_generations_mode() -> LocalGenerationMode:
         vram_gb=vram_gb,
         mps_available=mps_available,
         ram_gb=available_ram_gb,
+        force_local_generation=force_local_generation,
     )
     logger.info(
         "Runtime policy local_generations_mode=%s (system=%s cuda_available=%s mps_available=%s "
-        "vram_gb=%s available_ram_gb=%s)",
+        "vram_gb=%s available_ram_gb=%s low_memory_local_mode=%s force_local_generation=%s)",
         mode,
         system,
         cuda_available,
         mps_available,
         vram_gb,
         available_ram_gb,
+        low_memory_local_mode,
+        force_local_generation,
     )
     return mode
 
@@ -267,6 +272,7 @@ runtime_config = RuntimeConfig(
     settings_file=SETTINGS_FILE,
     ltx_api_base_url=LTX_API_BASE_URL,
     local_generations_mode=LOCAL_GENERATIONS_MODE,
+    low_memory_local_mode=os.environ.get("LTX_MACOS_LOW_MEMORY_LOCAL") == "1",
     use_sage_attention=use_sage_attention,
     camera_motion_prompts=CAMERA_MOTION_PROMPTS,
     default_negative_prompt=DEFAULT_NEGATIVE_PROMPT,

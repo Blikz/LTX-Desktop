@@ -638,6 +638,7 @@ class _FakeVideoPipelineBase:
         self.warmup_calls: list[dict[str, Any]] = []
         self.compile_calls = 0
         self.create_loras: list[list[tuple[str, float]]] = []
+        self.low_memory_single_stage = False
         self.raise_on_generate: Exception | None = None
 
     def _record_generate(self, payload: dict[str, Any]) -> None:
@@ -676,12 +677,14 @@ class FakeFastVideoPipeline(_FakeVideoPipelineBase):
         device: str | object,
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
+        low_memory_single_stage: bool = False,
     ) -> "FakeFastVideoPipeline":
         del checkpoint_path, gemma_root, upsampler_path, device, streaming_prefetch_count
         pipeline = FakeFastVideoPipeline._singleton
         if pipeline is None:
             raise RuntimeError("FakeFastVideoPipeline singleton is not bound")
         pipeline.create_loras.append(list(loras or []))
+        pipeline.low_memory_single_stage = low_memory_single_stage
         return pipeline
 
     def generate(
@@ -902,17 +905,20 @@ class FakeA2VPipeline:
         device: str | object,
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
+        low_memory_single_stage: bool = False,
     ) -> "FakeA2VPipeline":
         del checkpoint_path, gemma_root, upsampler_path, device, streaming_prefetch_count
         pipeline = FakeA2VPipeline._singleton
         if pipeline is None:
             raise RuntimeError("FakeA2VPipeline singleton is not bound")
         pipeline.create_loras.append(list(loras or []))
+        pipeline.low_memory_single_stage = low_memory_single_stage
         return pipeline
 
     def __init__(self) -> None:
         self.generate_calls: list[dict[str, Any]] = []
         self.create_loras: list[list[tuple[str, float]]] = []
+        self.low_memory_single_stage = False
         self.raise_on_generate: Exception | None = None
 
     def generate(self, **kwargs: Any) -> None:

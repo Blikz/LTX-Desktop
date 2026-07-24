@@ -24,6 +24,34 @@ def test_darwin_with_low_ram_unsupported() -> None:
     )
 
 
+def test_darwin_force_local_generation_streams_below_floor() -> None:
+    assert (
+        decide_local_generation_mode(
+            system="Darwin",
+            cuda_available=False,
+            vram_gb=None,
+            mps_available=True,
+            ram_gb=6,
+            force_local_generation=True,
+        )
+        == "streaming_models_loading"
+    )
+
+
+def test_darwin_force_local_generation_still_requires_mps() -> None:
+    assert (
+        decide_local_generation_mode(
+            system="Darwin",
+            cuda_available=False,
+            vram_gb=None,
+            mps_available=False,
+            ram_gb=64,
+            force_local_generation=True,
+        )
+        == "unsupported"
+    )
+
+
 def test_darwin_with_unknown_ram_unsupported() -> None:
     assert (
         decide_local_generation_mode(system="Darwin", cuda_available=False, vram_gb=None, mps_available=True, ram_gb=None)
@@ -116,6 +144,10 @@ def test_streaming_prefetch_count_for_full_loading_is_none() -> None:
 
 def test_streaming_prefetch_count_for_streaming_mode_is_two() -> None:
     assert streaming_prefetch_count_for_mode("streaming_models_loading") == 2
+
+
+def test_streaming_prefetch_count_for_low_memory_streaming_mode_is_one() -> None:
+    assert streaming_prefetch_count_for_mode("streaming_models_loading", low_memory=True) == 1
 
 
 def test_streaming_prefetch_count_for_unsupported_asserts() -> None:

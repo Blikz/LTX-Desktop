@@ -56,6 +56,7 @@ def test_state(tmp_path: Path, fake_services: FakeServices):
         settings_file=app_data / "settings.json",
         ltx_api_base_url="https://api.ltx.video",
         local_generations_mode="full_models_loading",
+        low_memory_local_mode=False,
         use_sage_attention=False,
         camera_motion_prompts=FAKE_CAMERA_MOTION_PROMPTS,
         default_negative_prompt=DEFAULT_NEGATIVE_PROMPT,

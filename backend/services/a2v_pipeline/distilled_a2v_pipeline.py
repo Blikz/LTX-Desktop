@@ -36,6 +36,7 @@ class DistilledA2VPipeline:
         device: torch.device | None = None,
         quantization: Any | None = None,
         streaming_prefetch_count: int | None = None,
+        skip_stage_2: bool = False,
     ) -> None:
         from ltx_pipelines.utils.blocks import (
             AudioConditioner,
@@ -52,6 +53,7 @@ class DistilledA2VPipeline:
 
         self.device = device
         self.dtype = torch.bfloat16
+        self.skip_stage_2 = skip_stage_2
         offload_mode = offload_mode_for_prefetch_count(streaming_prefetch_count, device)
 
         self.prompt_encoder = PromptEncoder(
@@ -71,8 +73,12 @@ class DistilledA2VPipeline:
             quantization=quantization,
             offload_mode=offload_mode,
         )
-        self.upsampler = VideoUpsampler(
-            distilled_checkpoint_path, spatial_upsampler_path, self.dtype, device,
+        self.upsampler = (
+            None
+            if skip_stage_2
+            else VideoUpsampler(
+                distilled_checkpoint_path, spatial_upsampler_path, self.dtype, device,
+            )
         )
         self.video_decoder = VideoDecoder(
             distilled_checkpoint_path, self.dtype, device,
@@ -169,6 +175,14 @@ class DistilledA2VPipeline:
 
         # Upsample video 2x.
         assert video_state is not None
+        if self.skip_stage_2:
+            decoded_video = self.video_decoder(video_state.latent, tiling_config, generator)
+            max_samples = round(num_frames / frame_rate * decoded_audio.sampling_rate)
+            trimmed_waveform = decoded_audio.waveform.squeeze(0)[..., :max_samples]
+            original_audio = Audio(waveform=trimmed_waveform, sampling_rate=decoded_audio.sampling_rate)
+            return decoded_video, original_audio
+
+        assert self.upsampler is not None
         upscaled_video_latent = self.upsampler(video_state.latent[:1])
 
         # Stage 2: Full-resolution refinement with frozen audio.

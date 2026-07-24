@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+import logging
 import os
-from typing import Final, cast
+from typing import Any, Final, cast
 
 import torch
 
@@ -29,6 +30,7 @@ class LTXFastVideoPipeline:
         device: torch.device,
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
+        low_memory_single_stage: bool = False,
     ) -> "LTXFastVideoPipeline":
         return LTXFastVideoPipeline(
             checkpoint_path=checkpoint_path,
@@ -37,6 +39,7 @@ class LTXFastVideoPipeline:
             device=device,
             streaming_prefetch_count=streaming_prefetch_count,
             loras=loras or [],
+            low_memory_single_stage=low_memory_single_stage,
         )
 
     def __init__(
@@ -47,6 +50,7 @@ class LTXFastVideoPipeline:
         device: torch.device,
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
+        low_memory_single_stage: bool = False,
     ) -> None:
         from ltx_core.loader.primitives import LoraPathStrengthAndSDOps
         from ltx_core.loader.sd_ops import LTXV_LORA_COMFY_RENAMING_MAP
@@ -60,21 +64,35 @@ class LTXFastVideoPipeline:
         self._offload_mode = offload_mode_for_prefetch_count(streaming_prefetch_count, device)
         self._quantization = build_fp8_cast_policy(checkpoint_path) if device_supports_fp8(device) else None
         self._loras = loras or []
+        self._low_memory_single_stage = low_memory_single_stage
+        self.pipeline: Any
 
         lora_entries = [
             LoraPathStrengthAndSDOps(path=path, strength=scale, sd_ops=LTXV_LORA_COMFY_RENAMING_MAP)
             for path, scale in self._loras
         ]
 
-        self.pipeline = DistilledPipeline(
-            distilled_checkpoint_path=checkpoint_path,
-            gemma_root=cast(str, gemma_root),
-            spatial_upsampler_path=upsampler_path,
-            loras=lora_entries,
-            device=device,
-            quantization=self._quantization,
-            offload_mode=self._offload_mode,
-        )
+        if low_memory_single_stage:
+            from services.ltx_pipeline_common import DistilledNativePipeline
+
+            self.pipeline = DistilledNativePipeline(
+                checkpoint_path=checkpoint_path,
+                gemma_root=gemma_root,
+                device=device,
+                quantization=self._quantization,
+                loras=lora_entries,
+                offload_mode=self._offload_mode,
+            )
+        else:
+            self.pipeline = DistilledPipeline(
+                distilled_checkpoint_path=checkpoint_path,
+                gemma_root=cast(str, gemma_root),
+                spatial_upsampler_path=upsampler_path,
+                loras=lora_entries,
+                device=device,
+                quantization=self._quantization,
+                offload_mode=self._offload_mode,
+            )
 
     def _run_inference(
         self,
@@ -153,6 +171,10 @@ class LTXFastVideoPipeline:
         from ltx_core.loader.sd_ops import LTXV_LORA_COMFY_RENAMING_MAP
         from ltx_core.model.transformer.compiling import CompilationConfig
         from ltx_pipelines.distilled import DistilledPipeline
+
+        if self._low_memory_single_stage:
+            logging.info("Skipping torch.compile() in macOS low-memory single-stage mode")
+            return
 
         lora_entries = [
             LoraPathStrengthAndSDOps(path=path, strength=scale, sd_ops=LTXV_LORA_COMFY_RENAMING_MAP)

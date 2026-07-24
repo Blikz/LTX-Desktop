@@ -21,6 +21,7 @@ class LTXa2vPipeline:
         device: torch.device,
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
+        low_memory_single_stage: bool = False,
     ) -> "LTXa2vPipeline":
         return LTXa2vPipeline(
             checkpoint_path=checkpoint_path,
@@ -29,6 +30,7 @@ class LTXa2vPipeline:
             device=device,
             streaming_prefetch_count=streaming_prefetch_count,
             loras=loras or [],
+            low_memory_single_stage=low_memory_single_stage,
         )
 
     def __init__(
@@ -39,6 +41,7 @@ class LTXa2vPipeline:
         device: torch.device,
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
+        low_memory_single_stage: bool = False,
     ) -> None:
         from ltx_core.loader.primitives import LoraPathStrengthAndSDOps
         from ltx_core.loader.sd_ops import LTXV_LORA_COMFY_RENAMING_MAP
@@ -59,6 +62,7 @@ class LTXa2vPipeline:
             device=device,
             quantization=build_fp8_cast_policy(checkpoint_path) if device_supports_fp8(device) else None,
             streaming_prefetch_count=streaming_prefetch_count,
+            skip_stage_2=low_memory_single_stage,
         )
 
     def _run_inference(

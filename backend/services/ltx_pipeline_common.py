@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 
@@ -12,6 +12,7 @@ from services.services_utils import AudioOrNone, TilingConfigType, device_suppor
 
 if TYPE_CHECKING:
     from ltx_core.components.guiders import MultiModalGuiderParams
+    from ltx_core.loader.primitives import LoraPathStrengthAndSDOps
     from ltx_pipelines.utils.types import OffloadMode
 
 
@@ -85,6 +86,9 @@ class DistilledNativePipeline:
         gemma_root: str | None,
         device: torch.device | None = None,
         fp8transformer: bool = False,
+        quantization: Any | None = None,
+        loras: list[LoraPathStrengthAndSDOps] | None = None,
+        offload_mode: OffloadMode | None = None,
     ) -> None:
         from ltx_core.quantization.fp8_cast import build_policy as build_fp8_cast_policy
         from ltx_pipelines.utils.blocks import (
@@ -98,12 +102,14 @@ class DistilledNativePipeline:
 
         if device is None:
             device = get_device()
+        if offload_mode is None:
+            offload_mode = offload_mode_for_prefetch_count(None, device)
 
         self.device = device
         self.dtype = torch.bfloat16
 
         self.prompt_encoder = PromptEncoder(
-            checkpoint_path, gemma_root or "", self.dtype, device,
+            checkpoint_path, gemma_root or "", self.dtype, device, offload_mode=offload_mode,
         )
         self.image_conditioner = ImageConditioner(
             checkpoint_path, self.dtype, device,
@@ -112,7 +118,11 @@ class DistilledNativePipeline:
             checkpoint_path,
             self.dtype,
             device,
-            quantization=build_fp8_cast_policy(checkpoint_path) if fp8transformer and device_supports_fp8(device) else None,
+            loras=tuple(loras or ()),
+            quantization=quantization
+            if quantization is not None
+            else build_fp8_cast_policy(checkpoint_path) if fp8transformer and device_supports_fp8(device) else None,
+            offload_mode=offload_mode,
         )
         self.video_decoder = VideoDecoder(checkpoint_path, self.dtype, device)
         self.audio_decoder = AudioDecoder(checkpoint_path, self.dtype, device)

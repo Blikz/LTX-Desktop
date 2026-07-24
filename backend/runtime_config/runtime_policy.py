@@ -48,6 +48,7 @@ def decide_local_generation_mode(
     vram_gb: int | None,
     mps_available: bool = False,
     ram_gb: int | None = None,
+    force_local_generation: bool = False,
 ) -> LocalGenerationMode:
     """Pick the local-generation mode for this runtime.
 
@@ -77,6 +78,8 @@ def decide_local_generation_mode(
     if system == "Darwin":
         if not mps_available:
             return "unsupported"
+        if force_local_generation:
+            return "streaming_models_loading"
         if ram_gb is None:
             return "unsupported"
         if ram_gb < DARWIN_STREAMING_FLOOR_GB:
@@ -100,7 +103,7 @@ def decide_local_generation_mode(
     return "unsupported"
 
 
-def streaming_prefetch_count_for_mode(mode: LocalGenerationMode) -> int | None:
+def streaming_prefetch_count_for_mode(mode: LocalGenerationMode, low_memory: bool = False) -> int | None:
     """Return the streaming_prefetch_count to pass to a local pipeline.
 
     Must not be called when local generation is unsupported — callers should
@@ -114,5 +117,5 @@ def streaming_prefetch_count_for_mode(mode: LocalGenerationMode) -> int | None:
     if mode == "full_models_loading":
         return None
     if mode == "streaming_models_loading":
-        return 2
+        return 1 if low_memory else 2
     raise AssertionError(f"Unexpected LocalGenerationMode: {mode!r}")

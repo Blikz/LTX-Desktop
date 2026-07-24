@@ -96,6 +96,33 @@ class TestNoSelection:
         assert calls[0]["seed"] != 1000
         assert calls[0]["seed"] != calls[1]["seed"]
 
+    def test_low_memory_mode_rejects_local_without_gemini_key(self, client, test_state, create_fake_model_files):
+        create_fake_model_files()
+        test_state.config.low_memory_local_mode = True
+
+        r = client.post("/api/enhance-prompt", json={"prompt": "a cat", "provider": "local"})
+
+        assert_http_error(
+            r,
+            status_code=409,
+            code="LOCAL_PROMPT_ENHANCER_DISABLED_IN_LOW_MEMORY_MODE",
+            message="Local Gemma prompt enhancement is disabled while macOS low-memory generation is enabled. Add a Gemini API key, or turn Enhance off.",
+        )
+
+    def test_low_memory_mode_falls_back_to_gemini_when_key_exists(
+        self, client, test_state, fake_services, create_fake_model_files
+    ):
+        create_fake_model_files()
+        test_state.config.low_memory_local_mode = True
+        test_state.state.app_settings.gemini_api_key = "gemini-key"
+        fake_services.http.queue("post", _gemini_ok("enhanced by api"))
+
+        r = client.post("/api/enhance-prompt", json={"prompt": "a cat", "provider": "local"})
+
+        assert r.status_code == 200
+        assert r.json()["enhancedPrompt"] == "enhanced by api"
+        assert fake_services.prompt_enhancer_pipeline.enhance_t2v_calls == []
+
 
 class TestLoraSelection:
     def test_single_lora_system_prompt_and_trigger_enforced(self, client, fake_services, create_fake_model_files):

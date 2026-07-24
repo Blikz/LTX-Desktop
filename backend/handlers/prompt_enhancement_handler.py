@@ -68,6 +68,21 @@ class PromptEnhancementHandler(StateHandlerBase):
     def _random_seed(self) -> int:
         return random.randint(0, _MAX_ENHANCE_SEED)
 
+    def _resolve_provider_for_runtime(self, req: EnhancePromptRequest) -> EnhancePromptRequest:
+        if req.provider != "local" or not self.config.low_memory_local_mode:
+            return req
+
+        if self.state.app_settings.gemini_api_key:
+            logger.info("Using Gemini prompt enhancement in macOS low-memory mode instead of local Gemma")
+            return req.model_copy(update={"provider": "api"})
+
+        raise HTTPError(
+            409,
+            "Local Gemma prompt enhancement is disabled "
+            "while macOS low-memory generation is enabled. Add a Gemini API key, or turn Enhance off.",
+            code="LOCAL_PROMPT_ENHANCER_DISABLED_IN_LOW_MEMORY_MODE",
+        )
+
     def enhance(self, req: EnhancePromptRequest) -> EnhancePromptResponse:
         # Enhance never occupies the GPU slot (see PipelinesHandler.
         # evict_gpu_pipeline_for_prompt_enhancement) but still needs to mutually exclude with
@@ -78,6 +93,7 @@ class PromptEnhancementHandler(StateHandlerBase):
         # slot gives us the mutual exclusion for free: it's the same bookkeeping every other
         # handler already does, and it doesn't require gpu_slot to be set.
         with self._generation.reserved_generation_start():
+            req = self._resolve_provider_for_runtime(req)
             gemma_root: str | None = None
             if req.provider == "local":
                 gemma_root = self._text_handler.resolve_gemma_root_if_downloaded()

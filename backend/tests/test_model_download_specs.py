@@ -40,17 +40,32 @@ def test_latest_ltx_model_is_relevant():
 
 def test_ic_lora_cp_ids_are_deduped():
     spec = get_ltx_model_spec(get_latest_ltx_model_id())
+    assert spec.ic_loras_spec is not None
     assert get_ic_loras_cp_ids(spec.ic_loras_spec) == ("ltx-2.3-22b-ic-lora-union-control-ref0.5",)
 
 
 def test_ltx_model_cp_ids_include_deduped_ic_loras():
     spec = get_ltx_model_spec(get_latest_ltx_model_id())
+    assert spec.upscale_cp is not None
+    assert spec.text_encoder_cp is not None
     assert get_ltx_model_cp_ids(get_latest_ltx_model_id()) == (
         spec.model_cp,
         spec.upscale_cp,
         spec.text_encoder_cp,
         "ltx-2.3-22b-ic-lora-union-control-ref0.5",
     )
+
+
+def test_legacy_ltxv_2b_model_uses_single_checkpoint():
+    spec = get_ltx_model_spec("ltxv-2b-0.9.8-distilled")
+    cp_spec = get_model_cp_spec(spec.model_cp)
+
+    assert spec.supported_pipelines[0][0] == "legacy_2b"
+    assert spec.upscale_cp is None
+    assert spec.text_encoder_cp is None
+    assert spec.ic_loras_spec is None
+    assert get_ltx_model_cp_ids("ltxv-2b-0.9.8-distilled") == ("ltxv-2b-0.9.8-distilled",)
+    assert cp_spec.repo_id == "Lightricks/LTX-Video"
 
 
 def test_model_path_resolves_from_relative_path(tmp_path):

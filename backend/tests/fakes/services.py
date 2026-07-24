@@ -678,11 +678,13 @@ class FakeFastVideoPipeline(_FakeVideoPipelineBase):
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
         low_memory_single_stage: bool = False,
+        pipeline_kind: str = "fast",
     ) -> "FakeFastVideoPipeline":
         del checkpoint_path, gemma_root, upsampler_path, device, streaming_prefetch_count
         pipeline = FakeFastVideoPipeline._singleton
         if pipeline is None:
             raise RuntimeError("FakeFastVideoPipeline singleton is not bound")
+        pipeline.pipeline_kind = pipeline_kind
         pipeline.create_loras.append(list(loras or []))
         pipeline.low_memory_single_stage = low_memory_single_stage
         return pipeline

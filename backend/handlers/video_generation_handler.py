@@ -24,6 +24,7 @@ from api_types import (
     GenerateVideoResponse,
     ImageConditioningInput,
     LoraEntry,
+    LTXVideoGenPipeline,
     VideoCameraMotion,
 )
 from runtime_config.models_scanner import resolve_lora_ref
@@ -43,6 +44,7 @@ from server_utils.media_validation import (
     validate_image_file,
 )
 from services.interfaces import LTXAPIClient
+from services.interfaces import VideoPipelineModelType
 from services.ltx_api_client.ltx_api_client import LTXAPIClientError
 from state.app_state_types import AppState
 from state.app_settings import should_video_generate_with_ltx_api
@@ -107,7 +109,12 @@ class VideoGenerationHandler(StateHandlerBase):
             if audio_path:
                 return self._generate_a2v(req, duration, fps, audio_path=audio_path)
 
-            logger.info("Resolution %s - using fast pipeline", resolution)
+            model_type: LTXVideoGenPipeline = req.model
+            if model_type == "pro":
+                raise HTTPError(422, "Unsupported local video generation pipeline: pro", code="INVALID_VIDEO_GENERATION_SPEC")
+            local_model_type: VideoPipelineModelType = model_type
+
+            logger.info("Resolution %s - using %s pipeline", resolution, model_type)
 
             RESOLUTION_MAP_16_9: dict[str, tuple[int, int]] = {
                 "256p": (448, 256),
@@ -146,10 +153,11 @@ class VideoGenerationHandler(StateHandlerBase):
             loras = self._resolve_loras(req.loras)
 
             try:
-                self._pipelines.load_gpu_pipeline("fast", loras=loras)
+                self._pipelines.load_gpu_pipeline(local_model_type, loras=loras)
                 self._generation.start_generation(generation_id)
 
                 output_path = self.generate_video(
+                    model_type=local_model_type,
                     prompt=req.prompt,
                     image=image,
                     height=height,
@@ -184,6 +192,7 @@ class VideoGenerationHandler(StateHandlerBase):
 
     def generate_video(
         self,
+        model_type: VideoPipelineModelType,
         prompt: str,
         image: Image.Image | None,
         height: int,
@@ -197,7 +206,7 @@ class VideoGenerationHandler(StateHandlerBase):
     ) -> str:
         t_total_start = time.perf_counter()
         gen_mode = "i2v" if image is not None else "t2v"
-        logger.info("[%s] Generation started (model=fast, %dx%d, %d frames, %d fps)", gen_mode, width, height, num_frames, int(fps))
+        logger.info("[%s] Generation started (model=%s, %dx%d, %d frames, %d fps)", gen_mode, model_type, width, height, num_frames, int(fps))
 
         if self._generation.is_generation_cancelled():
             raise RuntimeError("Generation was cancelled")
@@ -206,7 +215,7 @@ class VideoGenerationHandler(StateHandlerBase):
 
         self._generation.update_progress("loading_model", 5, 0, total_steps)
         t_load_start = time.perf_counter()
-        pipeline_state = self._pipelines.load_gpu_pipeline("fast", loras=loras)
+        pipeline_state = self._pipelines.load_gpu_pipeline(model_type, loras=loras)
         t_load_end = time.perf_counter()
         logger.info("[%s] Pipeline load: %.2fs", gen_mode, t_load_end - t_load_start)
 
@@ -224,16 +233,19 @@ class VideoGenerationHandler(StateHandlerBase):
         output_path = self._make_output_path()
 
         try:
-            settings = self.state.app_settings
-            use_api_encoding = not self._text.should_use_local_encoding()
-            if image is not None:
-                enhance = use_api_encoding and settings.prompt_enhancer_enabled_i2v
-            else:
-                enhance = use_api_encoding and settings.prompt_enhancer_enabled_t2v
-
-            encoding_method = "api" if use_api_encoding else "local"
             t_text_start = time.perf_counter()
-            self._text.prepare_text_encoding(enhanced_prompt, enhance_prompt=enhance)
+            if model_type == "legacy_2b":
+                encoding_method = "diffusers"
+            else:
+                settings = self.state.app_settings
+                use_api_encoding = not self._text.should_use_local_encoding()
+                if image is not None:
+                    enhance = use_api_encoding and settings.prompt_enhancer_enabled_i2v
+                else:
+                    enhance = use_api_encoding and settings.prompt_enhancer_enabled_t2v
+
+                encoding_method = "api" if use_api_encoding else "local"
+                self._text.prepare_text_encoding(enhanced_prompt, enhance_prompt=enhance)
             t_text_end = time.perf_counter()
             logger.info("[%s] Text encoding (%s): %.2fs", gen_mode, encoding_method, t_text_end - t_text_start)
 

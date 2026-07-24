@@ -427,6 +427,7 @@ class TestLtxVersionEndpoints:
         assert [v["model_id"] for v in versions] == [
             "ltx-2.3-22b-distilled-1.1",
             "ltx-2.3-22b-distilled",
+            "ltxv-2b-0.9.8-distilled",
         ]
         newest, older = versions[0], versions[1]
         assert newest["label"] == "1.1"

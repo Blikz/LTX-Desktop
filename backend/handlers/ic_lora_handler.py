@@ -135,6 +135,8 @@ class IcLoraHandler(StateHandlerBase):
         if model_id is None:
             raise HTTPError(409, "NO_DOWNLOADED_LTX_MODEL")
         ic_loras_spec = get_ltx_model_spec(model_id).ic_loras_spec
+        if ic_loras_spec is None:
+            raise HTTPError(409, "ACTIVE_LTX_MODEL_DOES_NOT_SUPPORT_IC_LORA")
         depth_model_path: Path | None = None
         match conditioning_type:
             case "canny":

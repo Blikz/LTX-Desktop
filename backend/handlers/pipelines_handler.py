@@ -11,9 +11,12 @@ from api_types import LTXLocalModelId
 from handlers.base import StateHandlerBase
 from handlers.text_handler import TextHandler
 from runtime_config.model_download_specs import (
+    ALL_LTX_LOCAL_MODEL_IDS,
     IMG_GEN_MODEL_CP_ID,
     get_existing_cp_path,
+    get_downloaded_ltx_model_id,
     get_ltx_model_spec,
+    is_cp_downloaded,
     resolve_active_ltx_model_id,
 )
 from runtime_config.runtime_policy import streaming_prefetch_count_for_mode
@@ -113,6 +116,26 @@ class PipelinesHandler(StateHandlerBase):
             raise HTTPError(409, "NO_DOWNLOADED_LTX_MODEL")
         return model_id
 
+    def _require_downloaded_ltx_23_model_id(self) -> LTXLocalModelId:
+        model_id = resolve_active_ltx_model_id(
+            self.models_dir, self.state.app_settings.active_ltx_model_id
+        )
+        if model_id is not None and model_id != "ltxv-2b-0.9.8-distilled":
+            return model_id
+
+        for candidate in ALL_LTX_LOCAL_MODEL_IDS:
+            if candidate == "ltxv-2b-0.9.8-distilled":
+                continue
+            spec = get_ltx_model_spec(candidate)
+            if is_cp_downloaded(self.models_dir, spec.model_cp) and (
+                spec.upscale_cp is None or is_cp_downloaded(self.models_dir, spec.upscale_cp)
+            ):
+                return candidate
+
+        if get_downloaded_ltx_model_id(self.models_dir) is None:
+            raise HTTPError(409, "NO_DOWNLOADED_LTX_MODEL")
+        raise HTTPError(409, "NO_DOWNLOADED_LTX_2_3_MODEL")
+
     def _compile_if_enabled(self, state: VideoPipelineState) -> VideoPipelineState:
         if not self.state.app_settings.use_torch_compile:
             return state
@@ -147,10 +170,14 @@ class PipelinesHandler(StateHandlerBase):
         self, model_type: VideoPipelineModelType, loras: list[tuple[str, float]] | None = None
     ) -> VideoPipelineState:
         gemma_root = self._text_handler.resolve_gemma_root()
-        model_id = self._require_downloaded_ltx_model_id()
+        model_id: LTXLocalModelId = (
+            "ltxv-2b-0.9.8-distilled"
+            if model_type == "legacy_2b"
+            else self._require_downloaded_ltx_23_model_id()
+        )
         spec = get_ltx_model_spec(model_id)
         checkpoint_path = str(get_existing_cp_path(self.models_dir, spec.model_cp))
-        upsampler_path = str(get_existing_cp_path(self.models_dir, spec.upscale_cp))
+        upsampler_path = "" if spec.upscale_cp is None else str(get_existing_cp_path(self.models_dir, spec.upscale_cp))
 
         pipeline = self._fast_video_pipeline_class.create(
             checkpoint_path,
@@ -162,7 +189,8 @@ class PipelinesHandler(StateHandlerBase):
                 low_memory=self.config.low_memory_local_mode,
             ),
             loras=loras or [],
-            low_memory_single_stage=self.config.low_memory_local_mode,
+            low_memory_single_stage=self.config.low_memory_local_mode and model_type == "fast",
+            pipeline_kind=model_type,
         )
 
         state = VideoPipelineState(
@@ -331,8 +359,10 @@ class PipelinesHandler(StateHandlerBase):
                     pass
 
         self._evict_gpu_pipeline_for_swap()
-        model_id = self._require_downloaded_ltx_model_id()
+        model_id = self._require_downloaded_ltx_23_model_id()
         model_spec = get_ltx_model_spec(model_id)
+        if model_spec.upscale_cp is None:
+            raise HTTPError(409, "ACTIVE_LTX_MODEL_DOES_NOT_SUPPORT_IC_LORA")
 
         pipeline = self._ic_lora_pipeline_class.create(
             str(get_existing_cp_path(self.models_dir, model_spec.model_cp)),
@@ -380,8 +410,10 @@ class PipelinesHandler(StateHandlerBase):
                     pass
 
         self._evict_gpu_pipeline_for_swap()
-        model_id = self._require_downloaded_ltx_model_id()
+        model_id = self._require_downloaded_ltx_23_model_id()
         model_spec = get_ltx_model_spec(model_id)
+        if model_spec.upscale_cp is None:
+            raise HTTPError(409, "ACTIVE_LTX_MODEL_DOES_NOT_SUPPORT_A2V")
 
         pipeline = self._a2v_pipeline_class.create(
             str(get_existing_cp_path(self.models_dir, model_spec.model_cp)),
@@ -427,7 +459,7 @@ class PipelinesHandler(StateHandlerBase):
 
         from ltx_core.quantization.fp8_cast import build_policy as build_fp8_cast_policy
 
-        model_id = self._require_downloaded_ltx_model_id()
+        model_id = self._require_downloaded_ltx_23_model_id()
         model_spec = get_ltx_model_spec(model_id)
         checkpoint_path = str(get_existing_cp_path(self.models_dir, model_spec.model_cp))
         quantization = build_fp8_cast_policy(checkpoint_path) if quantized else None

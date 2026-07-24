@@ -6,12 +6,14 @@ from typing import TYPE_CHECKING, ClassVar, Literal, Protocol
 
 from api_types import ImageConditioningInput
 
+VideoPipelineModelType = Literal["fast", "legacy_2b"]
+
 if TYPE_CHECKING:
     import torch
 
 
 class FastVideoPipeline(Protocol):
-    pipeline_kind: ClassVar[Literal["fast"]]
+    pipeline_kind: ClassVar[VideoPipelineModelType]
 
     @staticmethod
     def create(
@@ -22,6 +24,7 @@ class FastVideoPipeline(Protocol):
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
         low_memory_single_stage: bool = False,
+        pipeline_kind: VideoPipelineModelType = "fast",
     ) -> "FastVideoPipeline":
         ...
 

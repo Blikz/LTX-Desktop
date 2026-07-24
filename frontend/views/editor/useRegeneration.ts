@@ -202,7 +202,7 @@ export function useRegeneration(params: UseRegenerationParams) {
 
     if (generationParams.mode === 'text-to-image') {
       void regenGenerateImage(generationParams.prompt, {
-        model: generationParams.model as 'fast' | 'pro',
+        model: generationParams.model as 'fast' | 'pro' | 'legacy_2b',
         duration: generationParams.duration,
         videoResolution: '540p',
         fps: generationParams.fps,
@@ -224,7 +224,7 @@ export function useRegeneration(params: UseRegenerationParams) {
         return
       }
       void regenGenerateImage(generationParams.prompt, {
-        model: generationParams.model as 'fast' | 'pro',
+        model: generationParams.model as 'fast' | 'pro' | 'legacy_2b',
         duration: generationParams.duration,
         videoResolution: '540p',
         fps: generationParams.fps,
@@ -243,7 +243,7 @@ export function useRegeneration(params: UseRegenerationParams) {
       ? generationParams.inputImageUrl
       : null
     const rawVideoSettings: GenerationSettings = {
-      model: generationParams.model as 'fast' | 'pro',
+      model: generationParams.model as 'fast' | 'pro' | 'legacy_2b',
       duration: generationParams.duration,
       videoResolution: normalizeVideoResolution(generationParams.resolution),
       fps: generationParams.fps,

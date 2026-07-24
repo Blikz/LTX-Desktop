@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Iterator
 import logging
 import os
-from typing import Any, Final, cast
+from typing import Any, ClassVar, cast
 
 import torch
 
 from api_types import ImageConditioningInput
+from services.fast_video_pipeline.fast_video_pipeline import FastVideoPipeline, VideoPipelineModelType
 from services.ltx_pipeline_common import (
     default_tiling_config,
     encode_video_output,
@@ -20,7 +21,7 @@ from services.services_utils import AudioOrNone, TilingConfigType, device_suppor
 
 
 class LTXFastVideoPipeline:
-    pipeline_kind: Final = "fast"
+    pipeline_kind: ClassVar[VideoPipelineModelType] = "fast"
 
     @staticmethod
     def create(
@@ -31,7 +32,22 @@ class LTXFastVideoPipeline:
         streaming_prefetch_count: int | None,
         loras: list[tuple[str, float]] | None = None,
         low_memory_single_stage: bool = False,
-    ) -> "LTXFastVideoPipeline":
+        pipeline_kind: VideoPipelineModelType = "fast",
+    ) -> FastVideoPipeline:
+        if pipeline_kind == "legacy_2b":
+            from services.fast_video_pipeline.ltx_legacy_2b_video_pipeline import LTXLegacy2BVideoPipeline
+
+            return LTXLegacy2BVideoPipeline.create(
+                checkpoint_path=checkpoint_path,
+                gemma_root=gemma_root,
+                upsampler_path=upsampler_path,
+                device=device,
+                streaming_prefetch_count=streaming_prefetch_count,
+                loras=loras,
+                low_memory_single_stage=low_memory_single_stage,
+                pipeline_kind=pipeline_kind,
+            )
+
         return LTXFastVideoPipeline(
             checkpoint_path=checkpoint_path,
             gemma_root=gemma_root,

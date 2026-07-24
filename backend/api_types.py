@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints,
 
 NonEmptyPrompt = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 ModelCheckpointID = Literal[
+    "ltxv-2b-0.9.8-distilled",
     "ltx-2.3-22b-distilled",
     "ltx-2.3-22b-distilled-1.1",
     "ltx-2.3-spatial-upscaler-x2-1.0",
@@ -21,7 +22,7 @@ ModelCheckpointID = Literal[
     "gemma-3-12b-it-qat-q4_0-unquantized",
     "z-image-turbo",
 ]
-LTXLocalModelId = Literal["ltx-2.3-22b-distilled-1.1", "ltx-2.3-22b-distilled"]
+LTXLocalModelId = Literal["ltx-2.3-22b-distilled-1.1", "ltx-2.3-22b-distilled", "ltxv-2b-0.9.8-distilled"]
 
 
 class ImageConditioningInput(NamedTuple):
@@ -342,7 +343,7 @@ class LtxInsufficientFundsErrorResponse(BaseModel):
 LTXVideoGenResolution: TypeAlias = Literal["256p", "360p", "540p", "720p", "1080p", "1440p", "2160p"]
 LTXVideoGenDuration: TypeAlias = Literal[1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20]
 LTXVideoGenFps: TypeAlias = Literal[24, 25, 48, 50]
-LTXVideoGenPipeline: TypeAlias = Literal["fast", "pro"]
+LTXVideoGenPipeline: TypeAlias = Literal["fast", "pro", "legacy_2b"]
 
 
 class LTXVideoGenerationResolutionSpec(BaseModel):

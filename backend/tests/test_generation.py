@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from services.ltx_api_client.ltx_api_client import LTXAPIClientError
+from runtime_config.model_download_specs import resolve_model_path
 from state.app_state_types import GpuSlot, VideoPipelineState
 from tests.http_error_assertions import assert_http_error
 from tests.fakes.services import FakeFastVideoPipeline
@@ -1184,7 +1185,7 @@ class TestGenerateModelSpecs:
 
         assert r.status_code == 200
         data = r.json()
-        assert [item["pipeline"] for item in data["local_models"]] == ["fast"]
+        assert [item["pipeline"] for item in data["local_models"]] == ["fast", "legacy_2b"]
         assert data["local_models"][0]["spec"]["display_name"] == "LTX 2.3 Fast"
         assert list(data["local_models"][0]["spec"]["supported_resolutions_durations"].keys()) == [
             "256p", "360p", "540p", "720p", "1080p",
@@ -1192,11 +1193,41 @@ class TestGenerateModelSpecs:
         assert data["local_models"][0]["spec"]["supported_resolutions_durations"]["256p"]["fps_to_durations"]["24"] == [
             1, 2, 3, 4, 5,
         ]
+        legacy = data["local_models"][1]
+        assert legacy["spec"]["display_name"] == "LTXV 2B Legacy"
+        assert list(legacy["spec"]["supported_resolutions_durations"].keys()) == ["256p", "360p", "540p"]
+        assert legacy["spec"]["a2v_supported_resolutions_durations"] == {}
         assert [item["pipeline"] for item in data["api_models"]] == ["fast", "pro"]
         assert list(data["api_models"][0]["spec"]["a2v_supported_resolutions_durations"].keys()) == ["1080p"]
         assert data["api_models"][0]["spec"]["supported_resolutions_durations"]["1080p"]["fps_to_durations"]["24"] == [
             6, 8, 10, 12, 14, 16, 18, 20,
         ]
+
+    def test_legacy_2b_a2v_is_rejected(self, client, tmp_path):
+        audio_file = tmp_path / "input.wav"
+        _write_test_wav(audio_file)
+
+        r = client.post("/api/generate", json={**_T2V_JSON, "model": "legacy_2b", "audioPath": str(audio_file)})
+
+        assert_http_error(
+            r,
+            status_code=422,
+            code="INVALID_VIDEO_GENERATION_SPEC",
+            message="Unsupported local audio-to-video resolution '540p' for pipeline 'legacy_2b'",
+        )
+
+    def test_legacy_2b_routes_to_legacy_pipeline(self, client, test_state, fake_services):
+        legacy_cp = resolve_model_path(test_state.config.default_models_dir, "ltxv-2b-0.9.8-distilled")
+        legacy_cp.write_bytes(b"legacy")
+
+        r = client.post("/api/generate", json={**_T2V_JSON, "model": "legacy_2b", "resolution": "256p", "duration": 1})
+
+        assert r.status_code == 200
+        assert fake_services.fast_video_pipeline.pipeline_kind == "legacy_2b"
+        call = fake_services.fast_video_pipeline.generate_calls[-1]
+        assert call["height"] == 256
+        assert call["width"] == 448
+        assert call["num_frames"] == 25
 
 
 class TestGenerationProgress:

@@ -2404,7 +2404,7 @@ export function GenSpace() {
         ? { source: editSource, strength: settings.imageEditStrength ?? 0.6 }
         : null
       const imageSettings = {
-        model: 'fast' as 'fast' | 'pro',
+        model: 'fast' as 'fast' | 'pro' | 'legacy_2b',
         duration: 5,
         videoResolution: settings.videoResolution,
         fps: 24,
@@ -2424,7 +2424,7 @@ export function GenSpace() {
       const audioPath = inputAudio || null
       const videoSettings = sanitizeVideoSettings(settings)
       const genSettings = {
-          model: videoSettings.model as 'fast' | 'pro',
+          model: videoSettings.model as 'fast' | 'pro' | 'legacy_2b',
           duration: videoSettings.duration,
           videoResolution: videoSettings.videoResolution,
           fps: videoSettings.fps,

@@ -13,7 +13,7 @@ from api_types import (
     LTXVideoGenPipeline,
     LTXVideoGenResolution,
 )
-from runtime_config.model_download_specs import get_latest_ltx_model_id, get_ltx_model_spec
+from runtime_config.model_download_specs import ALL_LTX_LOCAL_MODEL_IDS, get_ltx_model_spec
 
 def _resolution_spec(
     *,
@@ -125,8 +125,17 @@ def _pairs_to_items(
 
 
 def get_local_video_generation_model_specs() -> list[LTXVideoGenerationModelSpecItem]:
-    local_model_spec = get_ltx_model_spec(get_latest_ltx_model_id())
-    return _pairs_to_items(local_model_spec.supported_pipelines)
+    items: list[LTXVideoGenerationModelSpecItem] = []
+    for model_id in ALL_LTX_LOCAL_MODEL_IDS:
+        items.extend(_pairs_to_items(get_ltx_model_spec(model_id).supported_pipelines))
+    seen: set[str] = set()
+    unique_items: list[LTXVideoGenerationModelSpecItem] = []
+    for item in items:
+        if item.pipeline in seen:
+            continue
+        seen.add(item.pipeline)
+        unique_items.append(item)
+    return unique_items
 
 
 def get_api_video_generation_model_specs() -> list[LTXVideoGenerationModelSpecItem]:

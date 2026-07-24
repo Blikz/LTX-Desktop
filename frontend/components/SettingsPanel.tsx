@@ -20,7 +20,7 @@ export interface LoraSelection {
 }
 
 export interface GenerationSettings {
-  model: 'fast' | 'pro'
+  model: 'fast' | 'pro' | 'legacy_2b'
   duration: number
   videoResolution: string
   fps: number

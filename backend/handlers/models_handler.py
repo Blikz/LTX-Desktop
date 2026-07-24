@@ -95,9 +95,9 @@ class ModelsHandler(StateHandlerBase):
         if any(cp_id == get_ltx_model_spec(model_id).model_cp for model_id in ALL_LTX_LOCAL_MODEL_IDS):
             return "base"
         spec = get_ltx_model_spec(get_latest_ltx_model_id())
-        if cp_id == spec.upscale_cp:
+        if spec.upscale_cp is not None and cp_id == spec.upscale_cp:
             return "upscaler"
-        if cp_id == spec.text_encoder_cp:
+        if spec.text_encoder_cp is not None and cp_id == spec.text_encoder_cp:
             return "text_encoder"
         if cp_id == IMG_GEN_MODEL_CP_ID:
             return "image"
@@ -124,8 +124,10 @@ class ModelsHandler(StateHandlerBase):
 
     def _get_required_ltx_cp_ids(self, model_id: LTXLocalModelId) -> set[ModelCheckpointID]:
         spec = get_ltx_model_spec(model_id)
-        required: set[ModelCheckpointID] = {spec.model_cp, spec.upscale_cp}
-        if not self._has_api_key():
+        required: set[ModelCheckpointID] = {spec.model_cp}
+        if spec.upscale_cp is not None:
+            required.add(spec.upscale_cp)
+        if spec.text_encoder_cp is not None and not self._has_api_key():
             required.add(spec.text_encoder_cp)
         return required
 
@@ -148,14 +150,18 @@ class ModelsHandler(StateHandlerBase):
         cp_ids: set[ModelCheckpointID] = {target_spec.model_cp}
 
         if (
-            current_spec.upscale_cp != target_spec.upscale_cp
+            current_spec.upscale_cp is not None
+            and target_spec.upscale_cp is not None
+            and current_spec.upscale_cp != target_spec.upscale_cp
             and self.is_cp_downloaded(current_spec.upscale_cp)
             and not self.is_cp_downloaded(target_spec.upscale_cp)
         ):
             cp_ids.add(target_spec.upscale_cp)
 
         if (
-            current_spec.text_encoder_cp != target_spec.text_encoder_cp
+            current_spec.text_encoder_cp is not None
+            and target_spec.text_encoder_cp is not None
+            and current_spec.text_encoder_cp != target_spec.text_encoder_cp
             and self.is_cp_downloaded(current_spec.text_encoder_cp)
             and not self.is_cp_downloaded(target_spec.text_encoder_cp)
         ):
@@ -163,6 +169,8 @@ class ModelsHandler(StateHandlerBase):
 
         current_ic_loras_spec = current_spec.ic_loras_spec
         target_ic_loras_spec = target_spec.ic_loras_spec
+        if current_ic_loras_spec is None or target_ic_loras_spec is None:
+            return cp_ids
         ic_lora_pairs: tuple[tuple[ModelCheckpointID, ModelCheckpointID], ...] = (
             (current_ic_loras_spec.depth_cp, target_ic_loras_spec.depth_cp),
             (current_ic_loras_spec.canny_cp, target_ic_loras_spec.canny_cp),
@@ -271,6 +279,8 @@ class ModelsHandler(StateHandlerBase):
         self._ensure_local_model_mode()
         model_id = self._require_downloaded_ltx_model_id()
         spec = get_ltx_model_spec(model_id)
+        if spec.ic_loras_spec is None:
+            raise HTTPError(409, "ACTIVE_LTX_MODEL_DOES_NOT_SUPPORT_IC_LORA")
         required_cp_ids: set[ModelCheckpointID] = set(get_ic_loras_cp_ids(spec.ic_loras_spec))
         required_cp_ids.add(DEPTH_PROCESSOR_CP_ID)
         cp_ids = self._get_missing_cp_ids(required_cp_ids)
@@ -280,6 +290,12 @@ class ModelsHandler(StateHandlerBase):
         self._ensure_local_model_mode()
         model_id = self._require_downloaded_ltx_model_id()
         cp_id = get_ltx_model_spec(model_id).text_encoder_cp
+        if cp_id is None:
+            return TextEncoderRecommendationResponse(
+                cp_to_download=None,
+                expected_size_bytes=0,
+                expected_size_gb=0.0,
+            )
         spec = get_model_cp_spec(cp_id)
         return TextEncoderRecommendationResponse(
             cp_to_download=None if self.is_cp_downloaded(cp_id) else cp_id,

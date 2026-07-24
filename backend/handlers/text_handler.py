@@ -66,11 +66,11 @@ class TextHandler(StateHandlerBase):
         settings = self.state.app_settings.model_copy(deep=True)
         api_available = bool(settings.ltx_api_key)
         model_id = get_downloaded_ltx_model_id(self.models_dir)
-        local_available = (
-            False
-            if model_id is None
-            else is_cp_downloaded(self.models_dir, get_ltx_model_spec(model_id).text_encoder_cp)
-        )
+        if model_id is None:
+            local_available = False
+        else:
+            text_encoder_cp = get_ltx_model_spec(model_id).text_encoder_cp
+            local_available = text_encoder_cp is not None and is_cp_downloaded(self.models_dir, text_encoder_cp)
 
         if api_available and local_available:
             return settings.use_local_text_encoder  # setting is tiebreaker
@@ -86,11 +86,11 @@ class TextHandler(StateHandlerBase):
         settings = self.state.app_settings.model_copy(deep=True)
         api_available = bool(settings.ltx_api_key)
         model_id = get_downloaded_ltx_model_id(self.models_dir)
-        local_available = (
-            False
-            if model_id is None
-            else is_cp_downloaded(self.models_dir, get_ltx_model_spec(model_id).text_encoder_cp)
-        )
+        if model_id is None:
+            local_available = False
+        else:
+            text_encoder_cp = get_ltx_model_spec(model_id).text_encoder_cp
+            local_available = text_encoder_cp is not None and is_cp_downloaded(self.models_dir, text_encoder_cp)
 
         if not api_available and not local_available:
             raise RuntimeError(
@@ -114,7 +114,10 @@ class TextHandler(StateHandlerBase):
         model_id = get_downloaded_ltx_model_id(self.models_dir)
         if model_id is None:
             return None
-        return str(get_existing_cp_path(self.models_dir, get_ltx_model_spec(model_id).text_encoder_cp))
+        cp_id = get_ltx_model_spec(model_id).text_encoder_cp
+        if cp_id is None:
+            return None
+        return str(get_existing_cp_path(self.models_dir, cp_id))
 
     def resolve_gemma_root_if_downloaded(self) -> str | None:
         """Like `resolve_gemma_root`, but answers "is the checkpoint present" rather than
@@ -128,6 +131,8 @@ class TextHandler(StateHandlerBase):
         if model_id is None:
             return None
         cp_id = get_ltx_model_spec(model_id).text_encoder_cp
+        if cp_id is None:
+            return None
         if not is_cp_downloaded(self.models_dir, cp_id):
             return None
         return str(get_existing_cp_path(self.models_dir, cp_id))

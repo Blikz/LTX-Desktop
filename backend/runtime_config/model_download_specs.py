@@ -61,9 +61,9 @@ class LtxIcLorasSpec:
 @dataclass(frozen=True, slots=True)
 class LTXLocalModelSpec:
     model_cp: ModelCheckpointID
-    upscale_cp: ModelCheckpointID
-    text_encoder_cp: ModelCheckpointID
-    ic_loras_spec: LtxIcLorasSpec
+    upscale_cp: ModelCheckpointID | None
+    text_encoder_cp: ModelCheckpointID | None
+    ic_loras_spec: LtxIcLorasSpec | None
     relevance: LTXLocalModelRelevance
     supported_pipelines: tuple[tuple[LTXVideoGenPipeline, LTXVideoGenerationSpec], ...]
     version_label: str
@@ -125,9 +125,44 @@ _DISTILLED_PIPELINES: tuple[tuple[LTXVideoGenPipeline, LTXVideoGenerationSpec], 
     ),
 )
 
+_LEGACY_2B_PIPELINES: tuple[tuple[LTXVideoGenPipeline, LTXVideoGenerationSpec], ...] = (
+    (
+        "legacy_2b",
+        LTXVideoGenerationSpec(
+            display_name="LTXV 2B Legacy",
+            supported_resolutions_durations={
+                "256p": _local_resolution_spec(
+                    fps_to_durations={
+                        24: (1, 2, 3, 4, 5),
+                    },
+                ),
+                "360p": _local_resolution_spec(
+                    fps_to_durations={
+                        24: (1, 2, 3, 4, 5),
+                    },
+                ),
+                "540p": _local_resolution_spec(
+                    fps_to_durations={
+                        24: (1, 2, 3),
+                    },
+                ),
+            },
+            a2v_supported_resolutions_durations={},
+        ),
+    ),
+)
+
 
 def get_model_cp_spec(cp_id: ModelCheckpointID) -> ModelCheckpointSpec:
     match cp_id:
+        case "ltxv-2b-0.9.8-distilled":
+            return ModelCheckpointSpec(
+                relative_path=Path("ltxv-2b-0.9.8-distilled.safetensors"),
+                expected_size_bytes=6_340_000_000,
+                is_folder=False,
+                repo_id="Lightricks/LTX-Video",
+                description="Legacy LTXV 2B distilled model",
+            )
         case "ltx-2.3-22b-distilled":
             return ModelCheckpointSpec(
                 relative_path=Path("ltx-2.3-22b-distilled.safetensors"),
@@ -255,6 +290,16 @@ def get_ltx_model_spec(model_id: LTXLocalModelId) -> LTXLocalModelSpec:
                 supported_pipelines=_DISTILLED_PIPELINES,
                 version_label="1.0",
             )
+        case "ltxv-2b-0.9.8-distilled":
+            return LTXLocalModelSpec(
+                model_cp="ltxv-2b-0.9.8-distilled",
+                upscale_cp=None,
+                text_encoder_cp=None,
+                ic_loras_spec=None,
+                relevance=LTXLocalModelDeprecated(),
+                supported_pipelines=_LEGACY_2B_PIPELINES,
+                version_label="LTXV 2B 0.9.8",
+            )
         case _:
             assert_never(model_id)
 
@@ -286,12 +331,14 @@ def get_ic_loras_cp_ids(ic_loras_spec: LtxIcLorasSpec) -> tuple[ModelCheckpointI
 
 def get_ltx_model_cp_ids(model_id: LTXLocalModelId) -> tuple[ModelCheckpointID, ...]:
     spec = get_ltx_model_spec(model_id)
-    return (
-        spec.model_cp,
-        spec.upscale_cp,
-        spec.text_encoder_cp,
-        *get_ic_loras_cp_ids(spec.ic_loras_spec),
-    )
+    cp_ids: list[ModelCheckpointID] = [spec.model_cp]
+    if spec.upscale_cp is not None:
+        cp_ids.append(spec.upscale_cp)
+    if spec.text_encoder_cp is not None:
+        cp_ids.append(spec.text_encoder_cp)
+    if spec.ic_loras_spec is not None:
+        cp_ids.extend(get_ic_loras_cp_ids(spec.ic_loras_spec))
+    return tuple(cp_ids)
 
 
 def _normalized_relative_path(cp_id: ModelCheckpointID) -> Path:
@@ -390,7 +437,9 @@ def _ltx_generation_bundle_on_disk(models_dir: Path, model_id: LTXLocalModelId) 
     optional (an LTX API key encodes prompts instead), so it isn't checked here.
     """
     spec = get_ltx_model_spec(model_id)
-    return is_cp_downloaded(models_dir, spec.model_cp) and is_cp_downloaded(models_dir, spec.upscale_cp)
+    return is_cp_downloaded(models_dir, spec.model_cp) and (
+        spec.upscale_cp is None or is_cp_downloaded(models_dir, spec.upscale_cp)
+    )
 
 
 def resolve_active_ltx_model_id(

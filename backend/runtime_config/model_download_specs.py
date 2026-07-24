@@ -95,9 +95,19 @@ _DISTILLED_PIPELINES: tuple[tuple[LTXVideoGenPipeline, LTXVideoGenerationSpec], 
         LTXVideoGenerationSpec(
             display_name="LTX 2.3 Fast",
             supported_resolutions_durations={
+                "256p": _local_resolution_spec(
+                    fps_to_durations={
+                        24: (1, 2, 3, 4, 5),
+                    },
+                ),
+                "360p": _local_resolution_spec(
+                    fps_to_durations={
+                        24: (1, 2, 3, 4, 5, 6, 8, 10),
+                    },
+                ),
                 "540p": _local_resolution_spec(
                     fps_to_durations={
-                        24: (5, 6, 8, 10, 20),
+                        24: (1, 2, 3, 4, 5, 6, 8, 10, 20),
                     },
                 ),
                 "720p": _local_resolution_spec(

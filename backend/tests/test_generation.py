@@ -445,6 +445,8 @@ class TestA2VGenerate:
         _write_test_wav(audio_file)
 
         for resolution, expected_w, expected_h in [
+            ("256p", 448, 256),
+            ("360p", 640, 384),
             ("540p", 960, 576),
             ("720p", 1280, 704),
             ("1080p", 1920, 1088),
@@ -1184,7 +1186,12 @@ class TestGenerateModelSpecs:
         data = r.json()
         assert [item["pipeline"] for item in data["local_models"]] == ["fast"]
         assert data["local_models"][0]["spec"]["display_name"] == "LTX 2.3 Fast"
-        assert list(data["local_models"][0]["spec"]["supported_resolutions_durations"]["540p"]["fps_to_durations"].keys()) == ["24"]
+        assert list(data["local_models"][0]["spec"]["supported_resolutions_durations"].keys()) == [
+            "256p", "360p", "540p", "720p", "1080p",
+        ]
+        assert data["local_models"][0]["spec"]["supported_resolutions_durations"]["256p"]["fps_to_durations"]["24"] == [
+            1, 2, 3, 4, 5,
+        ]
         assert [item["pipeline"] for item in data["api_models"]] == ["fast", "pro"]
         assert list(data["api_models"][0]["spec"]["a2v_supported_resolutions_durations"].keys()) == ["1080p"]
         assert data["api_models"][0]["spec"]["supported_resolutions_durations"]["1080p"]["fps_to_durations"]["24"] == [

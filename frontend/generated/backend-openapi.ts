@@ -1058,7 +1058,7 @@ export interface components {
              * @default 5
              * @enum {integer}
              */
-            duration: 5 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20;
+            duration: 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20;
             /**
              * Fps
              * @default 24
@@ -1087,7 +1087,7 @@ export interface components {
              * @default 1080p
              * @enum {string}
              */
-            resolution: "540p" | "720p" | "1080p" | "1440p" | "2160p";
+            resolution: "256p" | "360p" | "540p" | "720p" | "1080p" | "1440p" | "2160p";
             /** Seed */
             seed?: number | null;
         };
@@ -1556,7 +1556,7 @@ export interface components {
         LTXVideoGenerationResolutionSpec: {
             /** Fps To Durations */
             fps_to_durations: {
-                [key: string]: (5 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20)[];
+                [key: string]: (1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20)[];
             };
         };
         /** LTXVideoGenerationSpec */

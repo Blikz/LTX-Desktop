@@ -31,7 +31,7 @@ const LEGACY_IMAGE_RESOLUTION_MAP: Record<string, string> = {
 
 function normalizeVideoResolution(value: string | undefined): string {
   if (!value) return '540p'
-  if (value === '540p' || value === '720p' || value === '1080p' || value === '1440p' || value === '2160p') {
+  if (value === '256p' || value === '360p' || value === '540p' || value === '720p' || value === '1080p' || value === '1440p' || value === '2160p') {
     return value
   }
   return LEGACY_VIDEO_RESOLUTION_MAP[value] || '540p'

@@ -110,6 +110,8 @@ class VideoGenerationHandler(StateHandlerBase):
             logger.info("Resolution %s - using fast pipeline", resolution)
 
             RESOLUTION_MAP_16_9: dict[str, tuple[int, int]] = {
+                "256p": (448, 256),
+                "360p": (640, 384),
                 "540p": (960, 544),
                 "720p": (1280, 704),
                 "1080p": (1920, 1088),
@@ -279,6 +281,8 @@ class VideoGenerationHandler(StateHandlerBase):
         audio_path_str = str(validated_audio_path)
 
         RESOLUTION_MAP: dict[str, tuple[int, int]] = {
+            "256p": (448, 256),
+            "360p": (640, 384),
             "540p": (960, 576),
             "720p": (1280, 704),
             "1080p": (1920, 1088),
